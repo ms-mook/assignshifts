@@ -1,11 +1,11 @@
 // ใส่ชื่อเดียวกันลงตาราง 3 ช่วงเวลา (6.00-8.30 / 8.30-12.30 / 12.30-16.30) ในจุดเดียวกัน วันเดียวกัน
-// ใช้ได้เฉพาะคอลัมน์จุด MT/RN ที่หัวตารางเหมือนกันทุกช่วงเวลา (ผู้ใช้กำหนด)
+// ใช้ได้ทุกคอลัมน์ B..AK — แสดงเฉพาะช่วงเวลาที่หัวตาราง (จุด) ตรงกัน · ช่องที่ว่างคนติ๊กให้อัตโนมัติ (ผู้ใช้ขอ 26 พ.ย. 69)
 import { GROUPS, HEADER_ROWS } from "./layout";
-import { colIndex } from "./engine";
+import { colIndex, colLetter } from "./engine";
 import type { MonthResult, SectionNo } from "./types";
 
-/** OPD ผู้สูงอายุ 8, 9 · ทั่วไป 10 · กว. ทั่วไป 5, สวัสดิการ/ผู้สูงอายุ 6, 9 · SMC เจาะ2, เจาะ3/4/5 · เวชกรรมสังคม KEY1, เจาะ1 · SHE เก็บ1, เจาะ1 */
-export const CROSS_COLS = ["I", "J", "K", "V", "W", "Z", "AF", "AG", "AH", "AI", "AJ", "AK"];
+/** ทุกคอลัมน์จุด B..AK (เดิมจำกัด 12 คอลัมน์) */
+export const CROSS_COLS = Array.from({ length: 36 }, (_, i) => colLetter(i + 1));
 const GROUP_NAMES = ["OPD", "กว.", "SMC", "เวชกรรมสังคม", "SHE"];
 const SECTION_LABEL: Record<SectionNo, { table: string; label: string }> = {
   1: { table: "s1", label: "6.00-8.30" },
