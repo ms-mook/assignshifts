@@ -17,6 +17,7 @@ import SystemCheck from "./SystemCheck";
 import type { SummaryGroup } from "@/lib/shift-summary";
 import type { BookingGuide } from "@/lib/guide-types";
 import { isVacantCell } from "@/lib/vacant";
+import { normBookName } from "@/lib/shift3/booked-color";
 import type { AutoPlan } from "@/lib/smc/auto";
 
 interface Props {
@@ -51,6 +52,8 @@ interface Props {
   cellStyles?: Record<string, CellStyle>;
   /** ตาราง 3 ช่วงเวลา: ข้อมูลตารางอื่นสำหรับ ใส่ชื่อเดียวกันหลายตาราง */
   cross?: CrossInfo;
+  /** ตาราง 3 ช่วงเวลา: วัน → ชื่อ → ช่วงที่จองไว้ในระบบจองเวร (0 = 6.00-8.30, 1 = 8.30-12.30, 2 = 12.30-16.30) */
+  bookedSlots?: Record<number, Record<string, number[]>>;
   /** ไกด์ชื่อด้านขวาของป๊อปอัปเลือกชื่อ (เช่น ระบบจองเวร) — เลือกจากไกด์หรือจากรายชื่อปกติก็ได้ */
   guide?: BookingGuide | BookingGuide[];
   /** ตาราง Key/SMC/OT: กลุ่มคอลัมน์ที่ห้ามชื่อซ้ำในวันเดียวกัน (ใช้ทำเครื่องหมาย "อยู่ที่ … แล้ว" ในรายชื่อ/ไกด์) */
@@ -783,10 +786,40 @@ export default function ScheduleView(p: Props) {
         entries.push({ key: `${t.sec}:${edit.col}:${edit.day}`, value: v });
       }
     }
+    // คนที่จองไว้หลายช่วงในระบบจองเวร → เติมช่องเดียวกัน (จุดเดียวกัน) ในทุกช่วงที่จองไว้ ถ้าช่องนั้นว่างคน
+    const filled: string[] = [];
+    const who = v ? cellPerson(v) : null;
+    const slots = who && p.cross ? p.bookedSlots?.[Number(edit.day)]?.[normBookName(who)] ?? [] : [];
+    if (v && slots.includes(Number(edit.sec) - 1) && p.cross) {
+      const ci = colIndex(edit.col);
+      const myPoint = pointLabel(Number(edit.sec) as SectionNo, ci);
+      for (const sl of slots) {
+        const sec = sl + 1;
+        const k = `${sec}:${edit.col}:${edit.day}`;
+        if (sec === Number(edit.sec) || entries.some((e) => e.key === k)) continue;
+        if (crossTargets(key).some((t) => t.sec === sec && !on[sec])) continue; // ผู้จัดเอาติ๊กออกเอง
+        const row = rowNow(sec, Number(edit.day));
+        if (!row || pointLabel(sec as SectionNo, ci) !== myPoint) continue;
+        const label = p.cross.sections.find((x) => x.sec === sec)?.label ?? String(sec);
+        if (cellPerson(row[ci] ?? "")?.toLowerCase() === who!.toLowerCase()) continue;
+        if (!isVacantCell(row[ci] ?? "")) {
+          skipped.push(`ตาราง ${label}: ช่องนี้มี “${row[ci]}” อยู่แล้ว`);
+          continue;
+        }
+        const at = busyAt(sec, Number(edit.day), edit.col, v);
+        if (at) {
+          skipped.push(`ตาราง ${label}: อยู่ที่ ${at} แล้ว`);
+          continue;
+        }
+        entries.push({ key: k, value: v });
+        filled.push(label);
+      }
+    }
     setEdit(null);
     setErr("");
     applyNames(entries, { check: entries.length > 1 ? true : undefined });
-    if (skipped.length > 0) toast.error(`ไม่ได้ใส่ “${v}” ในตารางอื่นบางช่อง เพราะชื่อซ้ำในช่วงเวลาเดียวกัน — ${skipped.join(" · ")}`);
+    if (filled.length > 0) toast.success(`ใส่ “${v}” ในตาราง ${filled.join(", ")} ด้วย ตามที่จองไว้`);
+    if (skipped.length > 0) toast.error(`ไม่ได้ใส่ “${v}” ในตารางอื่นบางช่อง — ${skipped.join(" · ")}`);
     // ไปช่องถัดไป (วันถัดไป คอลัมน์เดิม) เพื่อทำต่อได้ทันที
     const nx = neighbor(key, "down");
     if (nx) goTo(nx);
@@ -816,7 +849,7 @@ export default function ScheduleView(p: Props) {
     setHi(typed ? 0 : -1);
     setErr("");
     // ตารางอื่นที่ช่องว่างอยู่ → ติ๊กให้อัตโนมัติ · มีชื่อคนอื่นแล้ว → ไม่ติ๊ก (ติ๊กเองได้ถ้าต้องการเขียนทับ)
-    setCrossOn(Object.fromEntries(crossTargets(key).map((t) => [t.sec, t.current.trim() === ""])));
+    setCrossOn(Object.fromEntries(crossTargets(key).map((t) => [t.sec, isVacantCell(t.current)])));
     focusKey.current = key;
   }
 

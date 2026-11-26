@@ -13,7 +13,7 @@ export const BOOKED_SINGLE_FG = "#C2185B"; // ชมพูเข้ม
 export interface BookedSlot { day: number; first: string; slots: number[] }
 
 const TITLE = /^(นางสาว|นาง|นาย|น\.ส\.|ดร\.)\s*/;
-const norm = (s: string) => s.replace(TITLE, "").replace(/\s+/g, "").toLowerCase();
+export const normBookName = (s: string) => s.replace(TITLE, "").replace(/\s+/g, "").toLowerCase();
 
 /** key = `${ส่วน}:${คอลัมน์}:${วัน}` → สีตัวอักษร */
 export function bookedColors(res: MonthResult, booked: BookedSlot[]): Record<string, string> {
@@ -21,7 +21,7 @@ export function bookedColors(res: MonthResult, booked: BookedSlot[]): Record<str
   const book = new Map<number, Map<string, Set<number>>>();
   for (const b of booked) {
     const m = book.get(b.day) ?? new Map<string, Set<number>>();
-    const k = norm(b.first);
+    const k = normBookName(b.first);
     const s = m.get(k) ?? new Set<number>();
     b.slots.forEach((x) => s.add(x));
     m.set(k, s);
@@ -36,7 +36,7 @@ export function bookedColors(res: MonthResult, booked: BookedSlot[]): Record<str
       for (const c of row.manualCols) {
         const p = cellPerson(row.cells[c] ?? "");
         if (!p) continue;
-        const who = norm(p);
+        const who = normBookName(p);
         if (!book.get(row.day)?.get(who)?.has(s - 1)) continue;
         hits.push({ key: `${s}:${colLetter(c)}:${row.day}`, day: row.day, who, sec: s });
       }
@@ -44,5 +44,16 @@ export function bookedColors(res: MonthResult, booked: BookedSlot[]): Record<str
   }
   const out: Record<string, string> = {};
   for (const h of hits) out[h.key] = book.get(h.day)!.get(h.who)!.size >= 2 ? BOOKED_MULTI_FG : BOOKED_SINGLE_FG;
+  return out;
+}
+
+/** วัน → ชื่อ (normBookName) → ช่วงที่จอง (0..2) · ส่งให้หน้าเว็บใช้เติมชื่อทุกช่วงที่จอง */
+export function bookedByDay(booked: BookedSlot[]): Record<number, Record<string, number[]>> {
+  const out: Record<number, Record<string, number[]>> = {};
+  for (const b of booked) {
+    const d = (out[b.day] ??= {});
+    const k = normBookName(b.first);
+    d[k] = Array.from(new Set([...(d[k] ?? []), ...b.slots])).sort();
+  }
   return out;
 }
