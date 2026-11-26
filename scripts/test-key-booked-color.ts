@@ -20,5 +20,12 @@ eq(c["k:B:2"], undefined, "ไม่ได้เลือกเอง ไม่�
 eq(c["k:B:3"], undefined, "ไม่ได้จอง ไม่ระบาย");
 eq(c["k:G:4"], undefined, "คอลัมน์ไม่มีไกด์ ไม่ระบาย");
 eq(Object.keys(keyBookedColors(m, { ...guide, error: "x" })).length, 0, "อ่านระบบจองไม่ได้ = ไม่ระบาย");
+// OT (prefix o) ช่อง B, D, J
+const ot: any = { rows: [row(5, { B: "มานี", D: "ปิติ", F: "มานี" }, ["B", "D", "F"])] };
+const og: any = { cols: ["B", "D", "J"], title: "", byDay: { 5: [{ name: "มานี", booked: "" }] } };
+const co = keyBookedColors(ot, og, "o");
+eq(co["o:B:5"], P, "OT B จอง = ชมพู");
+eq(co["o:D:5"], undefined, "OT D ไม่ได้จอง");
+eq(co["o:F:5"], undefined, "OT F ไม่มีไกด์");
 console.log(`ผ่าน ${pass} · ไม่ผ่าน ${fail}`);
 process.exit(fail ? 1 : 0);

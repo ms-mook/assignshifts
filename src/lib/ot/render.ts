@@ -13,6 +13,8 @@ export interface OtRenderOpts {
   styles?: Record<string, OtCellStyle>; // key "o:COL:day"
   personColors?: Record<string, string>;
   today?: number | null;
+  /** ชื่อที่เลือกจากระบบจองเวร → สีตัวอักษร (key "o:COL:day") */
+  bookedColors?: Record<string, string>;
 }
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const h = (txt: string, bg: string, extra = "", fg = "#000") =>
@@ -72,6 +74,9 @@ export function renderOtHtml(m: OtMonth, o: OtRenderOpts = {}): string {
       const key = `o:${col}:${r.day}`;
       const pc = o.personColors?.[v.split(" (แทน")[0]];
       if (pc && fg === "#000") fg = pc;
+      // ชื่อที่เลือกจากระบบจองเวร → ชมพูเข้ม (ไม่ทับสีชื่อซ้ำ)
+      const bf = o.bookedColors?.[key];
+      if (bf && !dup.has(col)) fg = bf;
       const st = o.styles?.[key];
       if (st?.bg) bg = st.bg;
       if (st?.fg) fg = st.fg;

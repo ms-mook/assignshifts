@@ -11,6 +11,7 @@ import type { TableDef } from "@/lib/tables";
 import { OT_COL_LABEL } from "@/lib/col-info";
 import { syncAllLeaves } from "@/lib/leave-sync";
 import { loadOtBookingGuide } from "@/lib/ot/booking";
+import { keyBookedColors } from "@/lib/key/booked-color";
 import ScheduleView from "@/components/ScheduleView";
 
 const todaySerial = () => {
@@ -23,7 +24,6 @@ export default async function OtSchedule({ tdef, ym, yearBE, month }: { tdef: Ta
   const data = await loadOt();
   const st = await loadOtMonthState(data, yearBE, month);
   const res = computeOtMonth(data.settings, data.leaves, st.manual, yearBE, month);
-  const html = `<style>${OT_CSS}</style>` + renderOtHtml(res, { editable: true, styles: st.styles, personColors: st.personColors, today: todaySerial() });
   const dupDays = res.rows.filter((r) => r.date !== null && otDupCols(r.cells).size > 0).map((r) => r.day);
   const names = Array.from(new Set([...data.settings.staff.map((s) => s.name), ...data.settings.dropdown].filter((n) => n.trim() !== "")));
   // สรุปเวร: นับทุกช่อง B..N (ไม่รวมหมายเหตุ O)
@@ -37,6 +37,8 @@ export default async function OtSchedule({ tdef, ym, yearBE, month }: { tdef: Ta
   );
   // ไกด์ชื่อจากระบบจองเวร (จุดอื่นๆ บัตรคิว/นำ-ส่ง · ช่วงเช้า) — ช่อง (06.00-08.30) B, D, J
   const guide = await loadOtBookingGuide(yearBE, month, [...names, ...data.settings.staff.map((s) => s.rep)]);
+  // ชื่อที่ผู้จัดเลือกจากผู้จอง → ตัวหนังสือชมพูเข้ม
+  const html = `<style>${OT_CSS}</style>` + renderOtHtml(res, { editable: true, styles: st.styles, personColors: st.personColors, today: todaySerial(), bookedColors: keyBookedColors(res, guide, "o") });
   const beforeStart = res.rows.every((r) => r.P === 0 || r.Q === null);
   return (
     <ScheduleView
