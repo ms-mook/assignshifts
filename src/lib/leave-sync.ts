@@ -2,7 +2,7 @@
 import "server-only";
 import { SHEETS } from "./config";
 import { invalidateApprovedLeaves } from "./leave-system";
-import { readLeaveTab, rowsOfMonth, syncLeaveTab, type LeaveForm, type LeaveSyncResult } from "./leave-tab";
+import { readLeaveTab, recentLeaveSync, rowsOfMonth, syncLeaveTab, type LeaveForm, type LeaveSyncResult } from "./leave-tab";
 import { loadKey } from "./key/repo";
 import { loadSmc } from "./smc/repo";
 import { loadOt } from "./ot/repo";
@@ -49,6 +49,10 @@ export async function leaveContext(t: Exclude<LeaveTable, "shift3">): Promise<{ 
 
 /** ดึงการลาที่ Approve ของเดือนนั้นเข้าแท็บ ลา-แลกเวร ของชีตนั้น (ไม่ force = ดึงซ้ำไม่เกินนาทีละครั้ง) */
 export async function syncLeaves(t: LeaveTable, ym: string | undefined, force = false, freshRead = force): Promise<LeaveSyncResult> {
+  if (!force) {
+    const hit = recentLeaveSync(t, ym);
+    if (hit) return hit;
+  }
   if (t === "shift3") return syncLeaveSystem({ ym, force, freshRead });
   try {
     const ctx = await leaveContext(t);

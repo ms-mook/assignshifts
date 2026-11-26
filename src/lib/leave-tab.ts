@@ -125,6 +125,17 @@ export async function saveLeaveTabMonth(sheetId: string, ym: string, rows: Leave
 const syncState = new Map<string, { at: number; result: LeaveSyncResult }>();
 const syncing = new Map<string, Promise<LeaveSyncResult>>();
 
+/** สำหรับชุดทดสอบเท่านั้น */
+export function __setSyncStateForTest(table: string, ym: string, result: LeaveSyncResult) {
+  syncState.set(`${table}|${resolveYm(ym)}`, { at: Date.now(), result });
+}
+
+/** ดึงไปแล้วภายใน 1 นาที → คืนผลเดิม (ให้ผู้เรียกเช็กก่อนอ่านตั้งค่าของชีต จะได้ไม่อ่าน Google Sheets เปล่า ๆ ทุกครั้งที่โหลดหน้า) */
+export function recentLeaveSync(table: string, ym: string | undefined): LeaveSyncResult | null {
+  const last = syncState.get(`${table}|${resolveYm(ym)}`);
+  return last && Date.now() - last.at < 60_000 ? last.result : null;
+}
+
 export interface SyncOptions {
   /** ชื่อตาราง (ใช้แยกแคช) */
   table: string;

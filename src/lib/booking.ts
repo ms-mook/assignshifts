@@ -26,9 +26,9 @@ export function invalidateBookings() {
   memo = null;
 }
 
-/** อ่าน Booking Data ทั้งหมด (จำผลไว้ 15 วินาที) */
+/** อ่าน Booking Data ทั้งหมด (จำผลไว้ 60 วินาที — ไกด์ไม่ต้องสดทุกวินาที และลดการอ่านชีตตอนบันทึกถี่ ๆ) */
 export function readBookings(): Promise<Booking[]> {
-  if (memo && Date.now() - memo.at < 15_000) return memo.p;
+  if (memo && Date.now() - memo.at < 60_000) return memo.p;
   const p = (async () => {
     const [g] = await batchGet(SHEETS.booking, ["'Booking Data'!B2:L20000"]);
     const out: Booking[] = [];

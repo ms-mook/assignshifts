@@ -83,6 +83,15 @@ async function call<T>(url: string, init?: { method?: string; body?: unknown }, 
     client = null;
     return call<T>(url, init, true);
   }
+  if (res.status === 429 || res.status === 503) {
+    // เกินโควตาอ่าน/เขียน (60 ครั้งต่อนาทีต่อบัญชี) หรือ Google ไม่ว่างชั่วคราว → รอแล้วลองใหม่ (สูงสุด 4 ครั้ง ~25 วินาที)
+    const tries = (init as { tries?: number } | undefined)?.tries ?? 0;
+    if (tries < 4) {
+      await new Promise((r) => setTimeout(r, [2000, 4000, 7000, 12000][tries] + Math.random() * 800));
+      return call<T>(url, { ...init, tries: tries + 1 } as typeof init, retried);
+    }
+    throw new Error("Google Sheets ใช้งานถี่เกินโควตา (60 ครั้ง/นาที) — รอประมาณ 1 นาทีแล้วลองใหม่ (ช่องที่ยังไม่บันทึกจะยังอยู่ กดบันทึกซ้ำได้)");
+  }
   if (!res.ok) throw new Error(`Google Sheets API ${res.status}: ${await res.text()}`);
   return (await res.json()) as T;
 }
