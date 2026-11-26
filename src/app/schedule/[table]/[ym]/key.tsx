@@ -8,6 +8,7 @@ import type { TableDef } from "@/lib/tables";
 import { KEY_COL_LABEL } from "@/lib/col-info";
 import { syncAllLeaves } from "@/lib/leave-sync";
 import { loadKeyBookingGuide } from "@/lib/key/booking";
+import { keyBookedColors } from "@/lib/key/booked-color";
 import ScheduleView from "@/components/ScheduleView";
 
 const todaySerial = () => {
@@ -20,11 +21,11 @@ export default async function KeySchedule({ tdef, ym, yearBE, month }: { tdef: T
   const s = await loadKey();
   const st = await loadKeyMonthState(s, yearBE, month);
   const res = computeKeyMonth(s, st.manual, yearBE, month);
-  const html = `<style>${KEY_CSS}</style>` + renderKeyHtml(res, s, { editable: true, styles: st.styles, personColors: st.personColors, today: todaySerial() });
+  // ไกด์ชื่อจากระบบจองเวร (จุดลงทะเบียนรายการตรวจ · ช่วงเช้า) — แสดงข้างรายชื่อในป๊อปอัป และระบายสีชื่อที่เลือกจากผู้จอง (ชมพูเข้ม)
+  const guide = await loadKeyBookingGuide(yearBE, month, [...s.dropdown, ...s.rot, ...s.heads, s.key4Name, s.head]);
+  const html = `<style>${KEY_CSS}</style>` + renderKeyHtml(res, s, { editable: true, styles: st.styles, personColors: st.personColors, today: todaySerial(), bookedColors: keyBookedColors(res, guide) });
   const dupDays = res.rows.filter((r) => r.date !== null && keyDupCols(r.cells).size > 0).map((r) => r.day);
   const names = Array.from(new Set([...s.dropdown, ...s.heads, "MT full-time", "ลา"].filter((n) => n.trim() !== "")));
-  // ไกด์ชื่อจากระบบจองเวร (จุดลงทะเบียนรายการตรวจ · ช่วงเช้า) — แสดงข้างรายชื่อในป๊อปอัป ช่องตำแหน่ง Key
-  const guide = await loadKeyBookingGuide(yearBE, month, [...s.dropdown, ...s.rot, ...s.heads, s.key4Name, s.head]);
   const c = res.checks;
   const checkText =
     c.status === "✓ ปกติ"

@@ -31,7 +31,7 @@ export function keyDupCols(cells: Record<string, string>): Set<string> {
 export function renderKeyHtml(
   m: KeyMonth,
   s: KeySettings,
-  o: { editable?: boolean; styles?: Record<string, KeyCellStyle>; personColors?: Record<string, string>; today?: number | null } = {},
+  o: { editable?: boolean; styles?: Record<string, KeyCellStyle>; personColors?: Record<string, string>; today?: number | null; bookedColors?: Record<string, string> } = {},
 ): string {
   const out: string[] = [];
   out.push(`<table class="sheet key" style="width:${KEY_NATURAL_W}px"><colgroup>${KEY_COL_W.map((w) => `<col style="width:${w}px">`).join("")}</colgroup>`);
@@ -67,6 +67,9 @@ export function renderKeyHtml(
       const key = `k:${col}:${r.day}`;
       const pc = o.personColors?.[v];
       if (pc && fg === "#000") fg = pc;
+      // ชื่อที่เลือกจากระบบจองเวร → ชมพูเข้ม (ไม่ทับสีของ ลา/ชื่อซ้ำ)
+      const bf = o.bookedColors?.[key];
+      if (bf && v !== "ลา" && !dup.has(col)) fg = bf;
       const st = o.styles?.[key];
       if (st?.bg) bg = st.bg;
       if (st?.fg) fg = st.fg;
