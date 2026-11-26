@@ -39,7 +39,12 @@ eq(c["1:M:8"], undefined, "ไม่ได้จองช่วงนั้น �
 eq(c["2:M:6"], undefined, "→ ไปช่วยจุดอื่น ไม่ระบาย");
 // 2 ช่วง
 const c2 = bookedColors({ ...res, sections: [res.sections[0], res.sections[1], sec(3, {}, {})] }, booked);
-eq(c2["1:M:5"], B, "2 ช่วง = น้ำเงิน");
+eq(c2["1:M:5"], B, "จอง 3 ช่วง ลงตาราง 2 ช่วง = น้ำเงิน");
+// จองหลายช่วง แต่ลงตารางช่วงเดียว → ยังน้ำเงิน
+const c3 = bookedColors({ ...res, sections: [sec(1, {}, {}), sec(2, { 9: { 13: "สมศรี" } }, { 9: [13] }), sec(3, {}, {})] }, [{ day: 9, first: "สมศรี", slots: [0, 1, 2] }]);
+eq(c3["2:N:9"], B, "จอง 3 ช่วง ลงตารางช่วงเดียว (ช่อง 13) = น้ำเงิน");
+const c4 = bookedColors({ ...res, sections: [sec(1, {}, {}), sec(2, { 9: { 13: "สมศรี" } }, { 9: [13] }), sec(3, {}, {})] }, [{ day: 9, first: "สมศรี", slots: [0, 1] }]);
+eq(c4["2:N:9"], B, "จอง 2 ช่วง = น้ำเงิน");
 // render: สีที่ผู้จัดตั้งเองชนะ · สีตามชื่อพนักงานแพ้
 const html = renderMonthHtml(res, { editable: true, bookedColors: c, personColors: { "มานี": "#00AA00" }, styles: { "1:M:6": { fg: "#123456" } } });
 eq(/data-k="1:M:5"[^>]*color:#1F4E9E/.test(html[0]), true, "render น้ำเงิน ชนะสีตามชื่อ");

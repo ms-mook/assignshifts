@@ -1,6 +1,6 @@
 // สีตัวอักษรของชื่อที่ผู้จัดเวรเติมเอง และเป็นคนที่จองเวรไว้ในระบบจองเวร (จุดเจาะเลือด) ช่วงเวลานั้น
-//  - วันเดียวกันมีชื่อนี้ (แบบจองไว้) ตั้งแต่ 2 ช่วงเวลาขึ้นไป → น้ำเงิน
-//  - มีแค่ 1 ช่วงเวลา → ชมพูเข้ม
+//  - คนนั้นจองไว้ในระบบจองเวร (วันนั้น) ตั้งแต่ 2 ช่วงเวลาขึ้นไป → น้ำเงิน (แม้ลงตารางแค่ช่วงเดียว)
+//  - จองไว้แค่ 1 ช่วงเวลา → ชมพูเข้ม
 // ช่องที่ผู้จัดตั้งสีตัวอักษรเองยังชนะสีนี้ (ใส่ใน render)
 import { cellPerson } from "./conflicts";
 import { colLetter } from "./engine";
@@ -42,12 +42,7 @@ export function bookedColors(res: MonthResult, booked: BookedSlot[]): Record<str
       }
     }
   }
-  const secsOf = new Map<string, Set<SectionNo>>();
-  for (const h of hits) {
-    const k = `${h.day}|${h.who}`;
-    secsOf.set(k, (secsOf.get(k) ?? new Set<SectionNo>()).add(h.sec));
-  }
   const out: Record<string, string> = {};
-  for (const h of hits) out[h.key] = secsOf.get(`${h.day}|${h.who}`)!.size >= 2 ? BOOKED_MULTI_FG : BOOKED_SINGLE_FG;
+  for (const h of hits) out[h.key] = book.get(h.day)!.get(h.who)!.size >= 2 ? BOOKED_MULTI_FG : BOOKED_SINGLE_FG;
   return out;
 }
