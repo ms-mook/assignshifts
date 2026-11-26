@@ -16,6 +16,7 @@ import Icon from "./Icon";
 import SystemCheck from "./SystemCheck";
 import type { SummaryGroup } from "@/lib/shift-summary";
 import type { BookingGuide } from "@/lib/guide-types";
+import { isVacantCell } from "@/lib/vacant";
 import type { AutoPlan } from "@/lib/smc/auto";
 
 interface Props {
@@ -887,7 +888,7 @@ export default function ScheduleView(p: Props) {
   const guideFor =
     edit && p.guide && !isOfficer
       ? (Array.isArray(p.guide) ? p.guide : [p.guide]).find(
-          (g) => (g.sec === undefined || g.sec === edit.sec) && (g.cols.includes("*") || g.cols.includes(edit.col)) && (!g.onlyEmpty || edit.current.trim() === ""),
+          (g) => (g.sec === undefined || g.sec === edit.sec) && (g.cols.includes("*") || g.cols.includes(edit.col)) && (!g.onlyEmpty || isVacantCell(edit.current)),
         )
       : undefined;
   const showGuide = !!guideFor;
