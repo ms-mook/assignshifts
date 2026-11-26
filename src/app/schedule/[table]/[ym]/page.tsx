@@ -6,7 +6,8 @@ import { summarizeShifts } from "@/lib/shift-summary";
 import { dropdownNames } from "@/lib/shift3/parse";
 import { loadMonthState, loadShift3 } from "@/lib/shift3/repo";
 import { syncAllLeaves } from "@/lib/leave-sync";
-import { loadShift3BookingGuide } from "@/lib/shift3/booking";
+import { loadShift3Booked, loadShift3BookingGuide } from "@/lib/shift3/booking";
+import { bookedColors } from "@/lib/shift3/booked-color";
 import { renderMonthHtml } from "@/lib/shift3/render";
 import { crossInfo } from "@/lib/shift3/cross";
 import { tableById } from "@/lib/tables";
@@ -30,7 +31,9 @@ export default async function SchedulePage({ params }: { params: { table: string
   const data = await loadShift3();
   const st = await loadMonthState(data, p.yearBE, p.month);
   const res = computeMonth(data.settings, data.leaves, st.manual, p.yearBE, p.month);
-  const html = renderMonthHtml(res, { editable: true, styles: st.styles, personColors: st.personColors });
+  // ชื่อที่ผู้จัดเติมจากระบบจองเวร: จอง/ลง 2 ช่วงขึ้นไปในวันเดียว = น้ำเงิน · 1 ช่วง = ชมพูเข้ม
+  const booked = bookedColors(res, await loadShift3Booked(p.yearBE, p.month));
+  const html = renderMonthHtml(res, { editable: true, styles: st.styles, personColors: st.personColors, bookedColors: booked });
   const sec = res.sections[tdef.section - 1];
   const beforeStart = res.sections[0].rows.every((r) => r.workday === 0 || r.week === null);
   const dupDays = sec.rows.filter((r) => r.date !== null && duplicateCols(r.cells).size > 0).map((r) => r.day);

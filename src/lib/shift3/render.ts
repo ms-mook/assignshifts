@@ -17,6 +17,7 @@ function dataCellStyle(
   col: number,
   over?: CellStyle,
   personFg?: string,
+  bookedFg?: string,
 ): string {
   const v = row.cells[col];
   const base = baseCellStyle(sec.section, col);
@@ -46,6 +47,7 @@ function dataCellStyle(
         ];
   for (const r of rules) if (r()) break;
   if (personFg) fg = personFg;
+  if (bookedFg) fg = bookedFg;
   if (over?.bg) bg = over.bg;
   if (over?.fg) fg = over.fg;
   const size = col === 0 ? 14 : 16;
@@ -64,6 +66,8 @@ export interface RenderOptions {
   styles?: Record<string, CellStyle>;
   /** สีตัวอักษรตามชื่อพนักงาน */
   personColors?: Record<string, string>;
+  /** สีตัวอักษรของชื่อที่เติมจากระบบจองเวร (booked-color.ts) key แบบเดียวกับ styles */
+  bookedColors?: Record<string, string>;
 }
 
 export function renderSection(sec: MonthSection, res: MonthResult, opt: RenderOptions = {}): string {
@@ -120,7 +124,7 @@ export function renderSection(sec: MonthSection, res: MonthResult, opt: RenderOp
       const who = c > 0 ? cellPerson(v) : null;
       const personFg = who ? personColors.get(who.toLowerCase()) : undefined;
       const isDup = dups.has(c);
-      const style = dataCellStyle(sec, row, c, over, personFg);
+      const style = dataCellStyle(sec, row, c, over, personFg, opt.bookedColors?.[key]);
       const cls = `d${opt.editable && c > 0 && row.date !== null ? " e" : ""}${row.manualCols.includes(c) ? " m" : ""}${isDup ? " dup" : ""}`;
       const attr = opt.editable && c > 0 && row.date !== null ? ` data-k="${key}"` : "";
       return `<td${attr} class="${cls}" style="${style}"${isDup ? ' title="ชื่อซ้ำกับช่องอื่นในแถวเดียวกัน"' : ""}>${esc(v)}</td>`;

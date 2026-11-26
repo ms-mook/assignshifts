@@ -2,7 +2,9 @@
 // ใช้เฉพาะ Station = "จุดเจาะเลือด" · ช่วงเวลา H = 06:00-08:30 → ส่วนที่ 1 · I = 08:30-12:30 → ส่วนที่ 2 · J = 12:30-16:30 → ส่วนที่ 3
 // แสดงเฉพาะช่องที่ว่างคน (ว่าง / "→ ไปช่วยจุดอื่น" / "⚠ ลา" — ดู vacant.ts) · ใต้ชื่อบอกห้องที่จอง และช่วงเวลาอื่นที่คนนั้นจองไว้ด้วย (ใช้คู่กับ "ใส่ชื่อเดียวกันในตารางอื่นด้วย")
 import "server-only";
-import { buildGuide, type Booking } from "../booking";
+import { buildGuide, readBookings, type Booking } from "../booking";
+import { serialFromYMD, ymdFromSerial } from "../sheets-date";
+import type { BookedSlot } from "./booked-color";
 import type { BookingGuide } from "../guide-types";
 import type { SectionNo } from "./types";
 
@@ -24,4 +26,18 @@ export function loadShift3BookingGuide(yearBE: number, month: number, section: S
     },
     secs: (b: Booking) => [0, 1, 2].filter((i) => b.slots[i]).map((i) => String(i + 1)),
   }).then((g) => ({ ...g, sec: String(section), onlyEmpty: true }));
+}
+
+/** การจองจุดเจาะเลือดของเดือน (ใช้ระบายสีชื่อที่เติมจากระบบจองเวร) · อ่านไม่ได้ = ไม่ระบายสี */
+export async function loadShift3Booked(yearBE: number, month: number): Promise<BookedSlot[]> {
+  try {
+    const y = yearBE - 543;
+    const start = serialFromYMD(y, month, 1), end = serialFromYMD(y, month + 1, 0);
+    return (await readBookings())
+      .filter((b) => b.date >= start && b.date <= end && b.station === SHIFT3_STATION)
+      .map((b) => ({ day: ymdFromSerial(b.date).d, first: b.first, slots: [0, 1, 2].filter((i) => b.slots[i]) }))
+      .filter((b) => b.slots.length > 0);
+  } catch {
+    return [];
+  }
 }
