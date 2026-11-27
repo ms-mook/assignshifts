@@ -16,6 +16,11 @@ export interface OtRenderOpts {
   /** ชื่อที่เลือกจากระบบจองเวร → สีตัวอักษร (key "o:COL:day") */
   bookedColors?: Record<string, string>;
 }
+/** ชื่อตาราง: ขึ้นบรรทัดใหม่ก่อน "งานห้องปฏิบัติการ…" ไม่ให้คำตัดกลางบรรทัด (หน้าเว็บและ PDF) */
+export const titleHtml = (t: string): string => {
+  const i = t.indexOf("งานห้องปฏิบัติการ");
+  return i > 0 ? `${esc(t.slice(0, i).trimEnd())}<br>${esc(t.slice(i))}` : esc(t);
+};
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const h = (txt: string, bg: string, extra = "", fg = "#000") =>
   `<td class="h" ${extra} style="background:${bg};color:${fg};font-size:14pt">${esc(txt)}</td>`;
@@ -31,7 +36,7 @@ export function renderOtHtml(m: OtMonth, o: OtRenderOpts = {}): string {
   out.push(`<table class="sheet ot" style="width:${OT_NATURAL_W}px"><colgroup>`);
   for (const w of OT_COL_W) out.push(`<col style="width:${w}px">`);
   out.push("</colgroup>");
-  out.push(`<tr style="height:50px"><td colspan="15" class="t" style="font-size:24pt">${esc(m.title)}</td></tr>`);
+  out.push(`<tr style="height:50px"><td colspan="15" class="t" style="font-size:24pt">${titleHtml(m.title)}</td></tr>`);
   out.push(`<tr style="height:32px"><td colspan="15" class="t" style="background:#A9C4C4;font-size:14pt">${esc(m.subtitle)}</td></tr>`);
   out.push(
     `<tr style="height:32px">${h("วันที่", "#FFFFFF", 'rowspan="3"')}${h("ห้องเจาะเลือด ฯ OPD", PINK, 'colspan="7"')}${h("ห้องเจาะเลือด ฯ กว.", BLUE, 'colspan="4"')}${h("ห้องเจาะเลือด ฯ SMC", GREEN, 'colspan="2"')}${h("", "#FFFFFF", 'rowspan="3"')}</tr>`,
