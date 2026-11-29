@@ -35,6 +35,8 @@ export interface AutoInput {
   ordered?: boolean;
   /** แปลงข้อความในช่อง → ชื่อคน (null = ไม่ใช่ชื่อคน) เช่น ตัด " (แทน …)" — ไม่ระบุ = ใช้ข้อความทั้งช่อง */
   personOf?: (cell: string) => string | null;
+  /** จัดใหม่: ชื่อที่อยู่ช่องนี้ก่อนจัดใหม่ ("COL:day" → ชื่อ) — เสมอกันให้คนเดิม/ช่องเดิมก่อน ลดการเปลี่ยนโดยไม่จำเป็น */
+  prefer?: Record<string, string>;
 }
 export interface AutoAssign { day: number; col: AutoCol; name: string }
 export interface AutoSkip { day: number; name: string; reason: string }
@@ -69,7 +71,7 @@ function placements(n: number, cols: AutoCol[]): AutoCol[][] {
 
 export function planAuto(inp: AutoInput): AutoPlan {
   const COLS: string[] = inp.cols ?? AUTO_COLS;
-  const personOf = inp.personOf ?? ((v: string) => (v.trim() === "" ? null : v.trim()));
+  const personOf = inp.personOf ?? ((v: string) => (v.trim() === "" ? null : v.split(" (แทน")[0].trim()));
   const free = new Set(inp.freeNames.map(lc).filter((x) => x !== ""));
   const spots = new Map<string, Record<string, number>>();
   const display = new Map<string, string>();
@@ -139,18 +141,33 @@ export function planAuto(inp: AutoInput): AutoPlan {
       }
       cands.push({ k, name: b.name.trim() });
     }
-    cands.sort((a, b) => total(a.k) - total(b.k) || remainOf(a.k, r.day) - remainOf(b.k, r.day) || a.name.localeCompare(b.name, "th"));
+    const wasHere = (k: string) => (inp.prefer ? COLS.some((c) => lc(inp.prefer![`${c}:${r.day}`] ?? "") === k) : false);
+    cands.sort(
+      (a, b) =>
+        total(a.k) - total(b.k) ||
+        remainOf(a.k, r.day) - remainOf(b.k, r.day) ||
+        Number(wasHere(b.k)) - Number(wasHere(a.k)) ||
+        a.name.localeCompare(b.name, "th"),
+    );
     const picks = cands.slice(0, empty.length);
     for (const c of cands.slice(empty.length)) plan.skips.push({ day: r.day, name: c.name, reason: "ช่องเต็ม (คนอื่นได้เวรน้อยกว่า)" });
 
     if (picks.length > 0) {
-      let best: AutoCol[] | null = inp.ordered ? empty.slice(0, picks.length) : null;
+      const stay = (i: number, col: AutoCol) => lc(inp.prefer?.[`${col}:${r.day}`] ?? "") === picks[i].k;
+      let best: AutoCol[] | null = null;
+      if (inp.ordered) {
+        // เติมช่องตามลำดับ แต่ถ้าคนเดิมเคยอยู่ช่องใดในชุดนี้ ให้อยู่ช่องเดิม
+        const slots = empty.slice(0, picks.length);
+        const res: (AutoCol | null)[] = picks.map((_, i) => slots.find((c) => stay(i, c)) ?? null);
+        const free = slots.filter((c) => !res.includes(c));
+        best = res.map((c) => c ?? free.shift()!);
+      }
       let bestCost = Infinity;
       for (const pl of inp.ordered ? [] : placements(picks.length, empty)) {
         let cost = 0;
         pl.forEach((col, i) => {
           const s = ensure(picks[i].name);
-          cost += s[col] * 10 + (last.get(picks[i].k) === col ? 5 : 0);
+          cost += s[col] * 10 + (last.get(picks[i].k) === col ? 5 : 0) - (stay(i, col) ? 3 : 0);
         });
         if (cost < bestCost) {
           bestCost = cost;

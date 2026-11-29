@@ -161,6 +161,15 @@ const STN = "จุดอื่นๆ (บัตรคิว, นำ-ส่ง �
   ok(m1.rows.every((x: any) => otDupCols(x.cells).size === 0 || otDupCols(m0.rows[x.day - 1].cells).size > 0), "การจัดไม่ทำให้เกิดชื่อซ้ำใหม่");
   r = await call(route, { ym: "2569-12" });
   ok(r.body.plan.assigns.length === 0 || r.body.plan.assigns.every((a: any) => (m1.rows[a.day - 1].cells[a.col] ?? "") === ""), "ไม่ทับช่องที่มีชื่อแล้ว");
+  r = await call(route, { ym: "2569-12", mode: "redo" });
+  ok(r.status === 200 && r.body.plan.mode === "redo" && Array.isArray(r.body.plan.changes), "OT: ขอแผนจัดใหม่ได้");
+  { const rr = await call(manual, { ym: "2569-12", entries: r.body.plan.changes.map((c: any) => ({ key: `o:${c.col}:${c.day}`, value: c.to })), check: false });
+    ok(r.body.plan.changes.length === 0 || rr.status === 200, "OT: ยืนยันจัดใหม่ (" + r.body.plan.changes.length + " ช่อง)");
+    const stR = await repo.loadOtMonthState(d, 2569, 12);
+    const mR = eng.computeOtMonth(d.settings, d.leaves, stR.manual, 2569, 12);
+    ok(mR.rows.every((x: any) => otDupCols(x.cells).size === 0 || otDupCols(m0.rows[x.day - 1].cells).size > 0), "OT: หลังจัดใหม่ไม่มีชื่อซ้ำใหม่");
+    const r2 = await call(route, { ym: "2569-12", mode: "redo" });
+    ok(r2.body.plan.changes.length <= 2, "OT: จัดใหม่ซ้ำทันที เปลี่ยนน้อย " + r2.body.plan.changes.length); }
   r = await call(manual, { ym: "2569-12", entries: entries.map((e: any) => ({ key: e.key, value: null })), check: false });
   ok(r.status === 200, "ล้างกลับ");
   const st2 = await repo.loadOtMonthState(d, 2569, 12);

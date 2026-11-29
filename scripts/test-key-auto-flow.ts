@@ -124,6 +124,17 @@ const ok = (c: boolean, msg: string) => { if (c) pass++; else { fail++; console.
   console.log("3) กดซ้ำไม่ทับ · แก้เองได้ · ล้างกลับ");
   r = await call(route, { ym: "2569-12" });
   ok(r.body.plan.assigns.length === 0 && r.body.plan.fullDays === wd.length, "ไม่เติมซ้ำ");
+  // จัดใหม่ทั้งเดือน (ผู้จองเท่าเดิม) → ไม่เขียนชีตตอนขอแผน · ใช้แล้วไม่มีชื่อซ้ำ · ไม่มีช่องว่างเพิ่ม
+  r = await call(route, { ym: "2569-12", mode: "redo" });
+  ok(r.status === 200 && r.body.plan.mode === "redo" && Array.isArray(r.body.plan.changes), "Key: ขอแผนจัดใหม่ได้");
+  ok(r.body.plan.changes.every((c: any) => c.to !== null), "Key: จัดใหม่ไม่ทำให้ช่องว่าง");
+  { const rr = await call(manual, { ym: "2569-12", entries: r.body.plan.changes.map((c: any) => ({ key: `k:${c.col}:${c.day}`, value: c.to })), check: false });
+    ok(r.body.plan.changes.length === 0 || rr.status === 200, "Key: ยืนยันจัดใหม่ (" + r.body.plan.changes.length + " ช่อง)");
+    s = await repo.loadKey();
+    const mr = eng.computeKeyMonth(s, (await repo.loadKeyMonthState(s, 2569, 12)).manual, 2569, 12);
+    ok(mr.checks.dup === 0, "Key: หลังจัดใหม่ ชื่อซ้ำ = 0");
+    const r2 = await call(route, { ym: "2569-12", mode: "redo" });
+    ok(r2.body.plan.changes.length <= 2, "Key: จัดใหม่ซ้ำทันที เปลี่ยนน้อย " + r2.body.plan.changes.length); }
   r = await call(manual, { ym: "2569-12", entries: entries.map((e: any) => ({ key: e.key, value: null })), check: false });
   ok(r.status === 200, "ล้างกลับ");
   s = await repo.loadKey();

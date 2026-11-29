@@ -141,6 +141,49 @@ const ok = (c: boolean, msg: string) => { if (c) pass++; else { fail++; console.
   r = await call(route, { ym: "2569-12" });
   ok(r.status === 502 && !!r.body.error, "อ่านระบบจองไม่ได้ → แจ้งข้อผิดพลาด ไม่เติมมั่ว: " + r.status);
 
+  console.log("5) จัดใหม่ / เฉลี่ยใหม่ทั้งเดือน (mode redo)");
+  const mkBook = (who: string[]) => {
+    const b: string[][] = [["Timestamp", "Date", "ชื่อ", "นามสกุล", "ตำแหน่ง", "Room", "Station", "เช้า", "สาย", "บ่าย"]];
+    for (let d = 1; d <= 31; d++) {
+      const dt = new Date(Date.UTC(2026, 11, d));
+      if (dt.getUTCDay() === 0 || dt.getUTCDay() === 6) continue;
+      for (const n of who) b.push(["", dt.toISOString().slice(0, 10), n, "ทดสอบ", "", "ห้องเจาะเลือด SMC", "จุดเจาะเลือด", "06:00-08:30"]);
+    }
+    wb.set("Booking Data", b);
+    require("../src/lib/booking").invalidateBookings();
+  };
+  mkBook(staff.slice(0, 3));
+  r = await call(route, { ym: "2569-12" });
+  r = await call(manual, { ym: "2569-12", entries: r.body.plan.assigns.map((a: any) => ({ key: `m:${a.col}:${a.day}`, value: a.name })), check: false });
+  ok(r.status === 200, "รอบแรก 3 คน บันทึกแล้ว");
+  // ผู้จัดใส่เองวันที่ 3 ช่อง I = คนที่ไม่ได้จอง
+  const handPick = staff[6];
+  r = await call(manual, { ym: "2569-12", entries: [{ key: "m:I:3", value: handPick }], check: false });
+  // มีคนจองเพิ่ม 3 คน
+  mkBook(staff.slice(0, 6));
+  r = await call(route, { ym: "2569-12" });
+  const gB = JSON.stringify([...wb.entries()].filter(([k]) => k !== "Booking Data"));
+  r = await call(route, { ym: "2569-12", mode: "redo" });
+  ok(r.status === 200 && r.body.plan.mode === "redo", "ขอแผนจัดใหม่สำเร็จ");
+  ok(JSON.stringify([...wb.entries()].filter(([k]) => k !== "Booking Data")) === gB, "ขอแผนจัดใหม่ไม่เขียนชีต");
+  const rp = r.body.plan;
+  ok(rp.changes.length > 0, "มีการเปลี่ยนแปลง " + rp.changes.length);
+  ok(!rp.changes.some((c: any) => c.day === 3 && c.col === "I"), "ชื่อที่ผู้จัดใส่เองไม่ถูกแตะ");
+  r = await call(manual, { ym: "2569-12", entries: rp.changes.map((c: any) => ({ key: `m:${c.col}:${c.day}`, value: c.to })), check: false });
+  ok(r.status === 200, "ยืนยันจัดใหม่ บันทึกแล้ว");
+  s = await repo.loadSmc();
+  const m5 = eng.computeSmcMonth(s, (await repo.loadSmcMonthState(s, 2569, 12)).manual, 2569, 12);
+  ok(m5.rows[2].cells.I === handPick, "วันที่ 3 ช่อง I ยังเป็นชื่อที่ผู้จัดใส่เอง");
+  ok(m5.rows.every((x: any) => eng.smcDupCols(s, x.cells).size === 0), "ไม่มีชื่อซ้ำช่วงเวลาเดียวกัน");
+  const cnt5 = staff.slice(0, 6).map((n) => m5.rows.reduce((k: number, x: any) => k + ["G", "H", "I"].filter((c) => x.cells[c] === n).length, 0));
+  // บางคนในรายชื่อทดสอบอยู่ช่องประจำ (J/L…) ทุกวัน จึงจัดไม่ได้ — ดูเฉพาะคนที่จัดได้
+  const elig = cnt5.filter((n) => n > 0);
+  ok(elig.length >= 3 && Math.max(...elig) - Math.min(...elig) <= 2, "ยอดเฉลี่ยใหม่ใกล้กัน: " + cnt5.join(","));
+  ok(staff.slice(3, 6).some((n) => cnt5[staff.indexOf(n)] > 0), "คนที่จองเพิ่มได้เวร");
+  ok(!m5.rows.some((x: any) => x.day === 2 && ["G", "H", "I"].some((c) => x.cells[c] === staff[0])), "คนลาไม่ถูกจัด");
+  r = await call(route, { ym: "2569-12", mode: "redo" });
+  ok(r.body.plan.changes.length <= 3, "จัดใหม่ซ้ำทันที เปลี่ยนน้อย: " + r.body.plan.changes.length);
+
   console.log(`\nผ่าน ${pass} · ไม่ผ่าน ${fail} · เรียก API จำลอง ${calls} ครั้ง`);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

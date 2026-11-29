@@ -19,6 +19,7 @@ import type { BookingGuide } from "@/lib/guide-types";
 import { isVacantCell } from "@/lib/vacant";
 import { normBookName } from "@/lib/shift3/booked-color";
 import type { AutoPlan } from "@/lib/smc/auto";
+import type { RedoPlan } from "@/lib/auto-redo";
 
 interface Props {
   table: string;
@@ -210,7 +211,8 @@ export default function ScheduleView(p: Props) {
   const [sumOpen, setSumOpen] = useState(false);
   const [autoOpen, setAutoOpen] = useState(false);
   const [autoBusy, setAutoBusy] = useState(false);
-  const [autoPlan, setAutoPlan] = useState<AutoPlan | null>(null);
+  const [autoPlan, setAutoPlan] = useState<(AutoPlan & Partial<Pick<RedoPlan, "changes" | "kept" | "mode">>) | null>(null);
+  const [autoMode, setAutoMode] = useState<"fill" | "redo">("fill");
   const [autoErr, setAutoErr] = useState("");
   const [colors, setColors] = useState<Record<string, string>>(p.personColors);
 
@@ -495,14 +497,15 @@ export default function ScheduleView(p: Props) {
   };
 
   /** จัดเวรอัตโนมัติ (SMC): ขอแผนจากเซิร์ฟเวอร์ (ยังไม่บันทึก) แล้วแสดงตัวอย่างให้ยืนยัน */
-  const openAuto = async () => {
+  const openAuto = async (mode: "fill" | "redo" = "fill") => {
+    setAutoMode(mode);
     setAutoOpen(true);
     setAutoPlan(null);
     setAutoErr("");
     setAutoBusy(true);
     try {
-      const r = await fetch(`${API}/auto`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ym: p.ym }) });
-      const j = (await r.json().catch(() => ({}))) as { plan?: AutoPlan; error?: string };
+      const r = await fetch(`${API}/auto`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ym: p.ym, mode }) });
+      const j = (await r.json().catch(() => ({}))) as { plan?: AutoPlan & Partial<RedoPlan>; error?: string };
       if (!r.ok || !j.plan) setAutoErr(j.error ?? `ดึงข้อมูลไม่สำเร็จ (รหัส ${r.status})`);
       else setAutoPlan(j.plan);
     } catch {
@@ -513,6 +516,7 @@ export default function ScheduleView(p: Props) {
   /** ยืนยัน: ใส่เฉพาะช่องที่ยังว่าง ณ ตอนนี้ (ถ้าระหว่างดูตัวอย่างมีคนใส่ชื่อแล้ว จะไม่ทับ) — ย้อนกลับได้ครั้งเดียว (Ctrl+Z) */
   const confirmAuto = () => {
     if (!autoPlan) return;
+    if (autoMode === "redo") return confirmRedo();
     const entries: { key: string; value: string | null }[] = [];
     let skipped = 0;
     for (const a of autoPlan.assigns) {
@@ -532,6 +536,29 @@ export default function ScheduleView(p: Props) {
     }
     applyNames(entries, { check: false, what: "จัดเวรอัตโนมัติ" });
     toast.success(`จัดเวรอัตโนมัติแล้ว ${entries.length} ช่อง${skipped > 0 ? ` (ข้าม ${skipped} ช่องที่มีชื่อแล้ว)` : ""} — กด Ctrl+Z เพื่อย้อนกลับทั้งหมด`);
+  };
+
+  /** ยืนยันจัดใหม่: เปลี่ยนเฉพาะช่องที่ยังเป็นค่าเดิมตอนดูตัวอย่าง (ถ้าระหว่างนั้นมีคนแก้ จะข้าม) — Ctrl+Z ย้อนทั้งชุดได้ */
+  const confirmRedo = () => {
+    const ch = autoPlan?.changes ?? [];
+    const entries: { key: string; value: string | null }[] = [];
+    let skipped = 0;
+    for (const c of ch) {
+      const key = `${p.autoAssign?.keyPrefix ?? "m"}:${c.col}:${c.day}`;
+      const el = cellEl(key);
+      if (!el || (el.textContent ?? "").trim() !== c.from.trim()) {
+        skipped++;
+        continue;
+      }
+      entries.push({ key, value: c.to });
+    }
+    setAutoOpen(false);
+    if (entries.length === 0) {
+      toast.info(skipped > 0 ? "ตารางถูกแก้ระหว่างดูตัวอย่าง — กดจัดใหม่อีกครั้ง" : "ไม่มีช่องที่ต้องเปลี่ยน");
+      return;
+    }
+    applyNames(entries, { check: false, what: "จัดใหม่ / เฉลี่ยใหม่", display: entries.map(() => "") });
+    toast.success(`จัดใหม่แล้ว ${entries.length} ช่อง${skipped > 0 ? ` (ข้าม ${skipped} ช่องที่ถูกแก้ระหว่างนี้)` : ""} — กด Ctrl+Z เพื่อย้อนกลับทั้งหมด`);
   };
 
   /** ตั้งสีหลายช่อง: patch แบบเดิม (bg/fg = null ล้าง, clear = ล้างทั้งหมด) หรือ states = สีที่ต้องการของแต่ละช่อง (ใช้ย้อนกลับ) */
@@ -1016,7 +1043,7 @@ export default function ScheduleView(p: Props) {
           </button>
         )}
         {p.autoAssign && (
-          <button className="btn btn-sm btn-soft btn-success" onClick={() => void openAuto()} title={p.autoAssign.tip}>
+          <button className="btn btn-sm btn-soft btn-success" onClick={() => void openAuto("fill")} title={p.autoAssign.tip}>
             <Icon name="Sparkles" size={16} />
             จัดเวรอัตโนมัติ
           </button>
@@ -1322,7 +1349,19 @@ export default function ScheduleView(p: Props) {
                 <Icon name="X" size={18} />
               </button>
             </div>
-            <p className="muted small">{p.autoAssign?.intro}</p>
+            <div role="tablist" className="tabs tabs-box tabs-sm" style={{ marginBottom: 8 }}>
+              <button role="tab" className={`tab${autoMode === "fill" ? " tab-active" : ""}`} disabled={autoBusy} onClick={() => autoMode !== "fill" && void openAuto("fill")}>
+                เติมช่องว่าง
+              </button>
+              <button role="tab" className={`tab${autoMode === "redo" ? " tab-active" : ""}`} disabled={autoBusy} onClick={() => autoMode !== "redo" && void openAuto("redo")}>
+                จัดใหม่ / เฉลี่ยใหม่ทั้งเดือน
+              </button>
+            </div>
+            <p className="muted small">
+              {autoMode === "fill"
+                ? p.autoAssign?.intro
+                : "จัดใหม่ทุกวันทำการทั้งเดือนจากผู้จองล่าสุด ให้ยอดใกล้เคียงกัน · ช่องที่เป็นชื่อผู้จองวันนั้นจะถูกจัดใหม่ (อาจได้คนเดิม/คนอื่น/ย้ายช่อง) · ชื่อที่ผู้จัดใส่เอง (ไม่อยู่ในรายชื่อผู้จองวันนั้น) ชื่อจากสูตร MT/Part-time/ลา คงไว้ · แสดงเฉพาะช่องที่เปลี่ยน"}
+            </p>
             {autoBusy && <p className="muted">กำลังดึงข้อมูลผู้จองเวร…</p>}
             {autoErr && <div className="error small" role="alert">{autoErr}</div>}
             {autoPlan && (
@@ -1333,7 +1372,28 @@ export default function ScheduleView(p: Props) {
                       <tr><th>วันที่</th>{(p.autoAssign?.heads ?? []).map((h) => <th key={h}>{h}</th>)}</tr>
                     </thead>
                     <tbody>
-                      {Array.from(new Set([...autoPlan.assigns.map((a) => a.day), ...autoPlan.unfilled.map((u) => u.day)]))
+                      {autoMode === "redo" &&
+                        Array.from(new Set((autoPlan.changes ?? []).map((c) => c.day))).map((d) => (
+                          <tr key={d}>
+                            <td className="num">{d}</td>
+                            {(autoPlan.cols ?? p.autoAssign?.cols ?? []).map((col) => {
+                              const c = (autoPlan.changes ?? []).find((x) => x.day === d && x.col === col);
+                              if (!c) return <td key={col} />;
+                              const bg = c.to === null ? "#F3D6D6" : c.from.trim() === "" ? "#D6E8D0" : "#FFF1C2";
+                              return (
+                                <td key={col} style={{ background: bg }}>
+                                  {c.from.trim() !== "" && <span className="muted" style={{ textDecoration: "line-through" }}>{c.from}</span>}
+                                  {c.from.trim() !== "" && " → "}
+                                  {c.to ?? <span className="muted">ว่าง</span>}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      {autoMode === "redo" && (autoPlan.changes ?? []).length === 0 && (
+                        <tr><td colSpan={1 + (autoPlan.cols ?? []).length} className="muted">ไม่มีช่องที่ต้องเปลี่ยน (จัดไว้สมดุลแล้ว)</td></tr>
+                      )}
+                      {autoMode === "fill" && Array.from(new Set([...autoPlan.assigns.map((a) => a.day), ...autoPlan.unfilled.map((u) => u.day)]))
                         .sort((a, b) => a - b)
                         .map((d) => {
                           const cell = (col: string) => {
@@ -1382,9 +1442,21 @@ export default function ScheduleView(p: Props) {
                     </ul>
                   </details>
                 )}
-                <p className="small">
-                  จะเติม <b>{autoPlan.assigns.length}</b> ช่อง · เว้นว่าง <b>{autoPlan.unfilled.length}</b> ช่อง
-                </p>
+                {autoMode === "fill" ? (
+                  <p className="small">
+                    จะเติม <b>{autoPlan.assigns.length}</b> ช่อง · เว้นว่าง <b>{autoPlan.unfilled.length}</b> ช่อง
+                  </p>
+                ) : (
+                  <p className="small">
+                    จะเปลี่ยน <b>{(autoPlan.changes ?? []).length}</b> ช่อง (
+                    <span style={{ background: "#D6E8D0", padding: "0 4px" }}>เพิ่มคน {(autoPlan.changes ?? []).filter((c) => c.from.trim() === "" && c.to !== null).length}</span>{" "}
+                    <span style={{ background: "#FFF1C2", padding: "0 4px" }}>เปลี่ยนคน {(autoPlan.changes ?? []).filter((c) => c.from.trim() !== "" && c.to !== null).length}</span>{" "}
+                    <span style={{ background: "#F3D6D6", padding: "0 4px" }}>เป็นช่องว่าง {(autoPlan.changes ?? []).filter((c) => c.to === null).length}</span>
+                    ) · คงชื่อที่ผู้จัดใส่เองไว้ {autoPlan.kept ?? 0} ช่อง · เว้นว่าง {autoPlan.unfilled.length} ช่อง
+                    <br />
+                    <b className="error">⚠ ช่องที่เคยจัดไว้แล้วจะถูกเปลี่ยนชื่อ</b> — ย้อนกลับได้ด้วย Ctrl+Z
+                  </p>
+                )}
               </div>
             )}
             <div className="modal-action">
@@ -1392,9 +1464,13 @@ export default function ScheduleView(p: Props) {
               <button className="btn btn-sm btn-ghost" onClick={() => setAutoOpen(false)}>
                 ยกเลิก
               </button>
-              <button className="btn btn-sm btn-primary" disabled={autoBusy || !autoPlan || autoPlan.assigns.length === 0} onClick={confirmAuto}>
+              <button
+                className="btn btn-sm btn-primary"
+                disabled={autoBusy || !autoPlan || (autoMode === "fill" ? autoPlan.assigns.length === 0 : (autoPlan.changes ?? []).length === 0)}
+                onClick={confirmAuto}
+              >
                 <Icon name="Check" size={14} />
-                ยืนยันเติมชื่อ
+                {autoMode === "fill" ? "ยืนยันเติมชื่อ" : "ยืนยันจัดใหม่"}
               </button>
             </div>
           </div>
