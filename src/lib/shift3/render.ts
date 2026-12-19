@@ -3,6 +3,7 @@
 
 import { COLORS, COL_WIDTH, HEADER_ROWS, ROW_HEIGHT, baseCellStyle, groupColor } from "./layout";
 import { colLetter } from "./engine";
+import { weekday2 } from "../sheets-date";
 import { cellPerson, duplicateCols } from "./conflicts";
 import type { MonthResult, MonthRow, MonthSection, SectionNo } from "./types";
 
@@ -10,6 +11,13 @@ const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 const MANUAL_WHITE_COLS = [1, 3, 4, 5, 18, 19, 20, 28]; // ส่วนที่ 1: B, D:F, S:U, AC
+
+// ทุกวันศุกร์: ช่องว่างของ OPD ทั่วไป 10 (เฉพาะ 6.00-8.30) และ กว. ทั่วไป 5 / สวัสดิการ-ผู้สูงอายุ 6 (ทั้ง 3 ช่วง) เป็นสีเทาทึบ
+// ถ้ามีชื่อ ไม่ทึบ (ผู้ใช้ขอ 19 ธ.ค. 69) — ตรงกับกฎสีตามเงื่อนไขที่เพิ่มในชีต
+export const FRIDAY_CLOSED: Record<SectionNo, number[]> = { 1: [10, 21, 22], 2: [21, 22], 3: [21, 22] };
+export function fridayClosed(section: SectionNo, row: MonthRow, col: number, v: string): boolean {
+  return row.date !== null && weekday2(row.date) === 5 && FRIDAY_CLOSED[section].includes(col) && v.length === 0;
+}
 
 function dataCellStyle(
   sec: MonthSection,
@@ -31,6 +39,7 @@ function dataCellStyle(
     sec.section === 3
       ? [
           () => (row.workday === 0 ? ((bg = COLORS.grayRow[3]), true) : false),
+          () => (fridayClosed(3, row, col, v) ? ((bg = COLORS.grayRow[1]), true) : false),
           () => (has("⚠") ? ((bg = COLORS.warn), (bold = true), true) : false),
           () => (has("(แทน") ? ((bg = COLORS.replace), true) : false),
           () => (has("→") ? ((fg = COLORS.moved), (italic = true), true) : false),
@@ -41,6 +50,7 @@ function dataCellStyle(
               ? ((bg = "#FFFFFF"), (fg = "#000000"), true)
               : false,
           () => (row.workday === 0 ? ((bg = COLORS.grayRow[sec.section]), true) : false),
+          () => (fridayClosed(sec.section, row, col, v) ? ((bg = COLORS.grayRow[sec.section]), true) : false),
           () => (has("⚠") ? ((bg = COLORS.warn), (bold = true), true) : false),
           () => (has("(แทน") ? ((bg = COLORS.replace), true) : false),
           () => (has("→") ? ((fg = COLORS.moved), (italic = true), true) : false),
