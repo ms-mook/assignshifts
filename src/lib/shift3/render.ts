@@ -12,11 +12,17 @@ const esc = (s: string) =>
 
 const MANUAL_WHITE_COLS = [1, 3, 4, 5, 18, 19, 20, 28]; // ส่วนที่ 1: B, D:F, S:U, AC
 
-// ทุกวันศุกร์: ช่องว่างของ OPD ทั่วไป 10 (เฉพาะ 6.00-8.30) และ กว. ทั่วไป 5 / สวัสดิการ-ผู้สูงอายุ 6 (ทั้ง 3 ช่วง) เป็นสีเทาทึบ
-// ถ้ามีชื่อ ไม่ทึบ (ผู้ใช้ขอ 19 ธ.ค. 69) — ตรงกับกฎสีตามเงื่อนไขที่เพิ่มในชีต
-export const FRIDAY_CLOSED: Record<SectionNo, number[]> = { 1: [10, 21, 22], 2: [21, 22], 3: [21, 22] };
+// ช่องทึบตามวัน (สีเทา) เมื่อช่องว่าง — ถ้ามีชื่อ ไม่ทึบ · ตรงกับกฎสีตามเงื่อนไขที่เพิ่มในชีต
+//  - วันพฤหัสบดี (19 ธ.ค. 69): กว. ทั่วไป 5 ทั้ง 3 ช่วง
+//  - วันศุกร์ (19 ธ.ค. 69): OPD ทั่วไป 10 (เฉพาะ 6.00-8.30) และ กว. ทั่วไป 5 / สวัสดิการ-ผู้สูงอายุ 6 ทั้ง 3 ช่วง
+// weekday2: จันทร์=1 … ศุกร์=5
+export const DAY_CLOSED: Record<number, Record<SectionNo, number[]>> = {
+  4: { 1: [21], 2: [21], 3: [21] },
+  5: { 1: [10, 21, 22], 2: [21, 22], 3: [21, 22] },
+};
 export function fridayClosed(section: SectionNo, row: MonthRow, col: number, v: string): boolean {
-  return row.date !== null && weekday2(row.date) === 5 && FRIDAY_CLOSED[section].includes(col) && v.length === 0;
+  if (row.date === null || v.length !== 0) return false;
+  return DAY_CLOSED[weekday2(row.date)]?.[section]?.includes(col) ?? false;
 }
 
 function dataCellStyle(

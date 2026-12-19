@@ -14,7 +14,11 @@ ok(!fridayClosed(2, row(fri), 10, ""), "ช่วง 8.30 OPD 10 ไม่ทึ
 ok(!fridayClosed(3, row(fri), 10, ""), "ช่วง 12.30 OPD 10 ไม่ทึบ");
 for (const s of [1, 2, 3] as const) for (const c of [21, 22]) ok(fridayClosed(s, row(fri), c, ""), `ช่วง ${s} คอลัมน์ ${c} ทึบ`);
 ok(!fridayClosed(1, row(fri), 21, "มานี"), "มีชื่อ ไม่ทึบ");
-ok(!fridayClosed(1, row(thu), 21, ""), "วันพฤหัส ไม่ทึบ");
+for (const s of [1, 2, 3] as const) ok(fridayClosed(s, row(thu), 21, ""), `พฤหัส ช่วง ${s} กว. ทั่วไป 5 ทึบ`);
+for (const s of [1, 2, 3] as const) ok(!fridayClosed(s, row(thu), 22, ""), `พฤหัส ช่วง ${s} กว. 6 ไม่ทึบ`);
+ok(!fridayClosed(1, row(thu), 10, ""), "พฤหัส OPD 10 ไม่ทึบ");
+ok(!fridayClosed(1, row(thu), 21, "มานี"), "พฤหัส มีชื่อ ไม่ทึบ");
+ok(!fridayClosed(1, row(serialFromYMD(2027, 1, 6)), 21, ""), "พุธ ไม่ทึบ");
 ok(!fridayClosed(1, row(fri), 23, ""), "คอลัมน์อื่น ไม่ทึบ");
 const sec = (n: number, r: any) => ({ section: n, title: "", subtitle: "", timeLabel: "", rows: [r] });
 const res: any = { yearBE: 2570, month: 1, signerName: "", signerTitle: "", sections: [sec(1, row(fri, { 22: "มานี" })), sec(2, row(fri)), sec(3, row(fri))] };
