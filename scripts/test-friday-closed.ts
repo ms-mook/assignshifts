@@ -20,6 +20,10 @@ ok(!fridayClosed(1, row(thu), 10, ""), "พฤหัส OPD 10 ไม่ทึ�
 ok(!fridayClosed(1, row(thu), 21, "มานี"), "พฤหัส มีชื่อ ไม่ทึบ");
 ok(!fridayClosed(1, row(serialFromYMD(2027, 1, 6)), 21, ""), "พุธ ไม่ทึบ");
 ok(!fridayClosed(1, row(fri), 23, ""), "คอลัมน์อื่น ไม่ทึบ");
+ok(fridayClosed(1, row(fri), 25, ""), "ศุกร์ 6.00 กว. POCT 9 ทึบ");
+ok(!fridayClosed(2, row(fri), 25, "") && !fridayClosed(3, row(fri), 25, ""), "ศุกร์ ช่วง 2/3 คอลัมน์ Z ไม่ทึบ");
+ok(!fridayClosed(1, row(thu), 25, ""), "พฤหัส Z ไม่ทึบ");
+ok(!fridayClosed(1, row(fri), 25, "มานี"), "Z มีชื่อ ไม่ทึบ");
 const sec = (n: number, r: any) => ({ section: n, title: "", subtitle: "", timeLabel: "", rows: [r] });
 const res: any = { yearBE: 2570, month: 1, signerName: "", signerTitle: "", sections: [sec(1, row(fri, { 22: "มานี" })), sec(2, row(fri)), sec(3, row(fri))] };
 const html = renderMonthHtml(res, { editable: true });
