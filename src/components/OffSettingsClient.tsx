@@ -4,6 +4,7 @@ import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "./Toast";
 import Icon from "./Icon";
+import { thaiDateLabel } from "@/lib/thai-date";
 import { OFF_CLOSE_TYPES, OFF_HEAD_ROWS, OFF_HOLIDAY_ROWS, OFF_LIST_FIXED, OFF_LISTS, validateOffSettings, type OffListKey, type OffSettingsForm } from "@/lib/off/settings";
 
 const fmt = (iso: string) => {
@@ -188,13 +189,16 @@ export default function OffSettingsClient({ initial }: { initial: OffSettingsFor
         <h2>
           วันหยุดที่งดบริการ <small>ตั้งค่า!M5:N44 · ประเภทการปิด S5:S44</small>
         </h2>
-        <p className="muted">ปิดทั้งหมด = วันนั้นไม่มีเวรทุกจุด (สีเทา วันที่สีแดง) · ปิดเฉพาะ SMC = ปิดเฉพาะจุด SMC/Check-up · สูงสุด {OFF_HOLIDAY_ROWS} รายการ</p>
+        <p className="muted">ปิดทั้งหมด = วันนั้นไม่มีเวรทุกจุด (สีเทา วันที่สีแดง) · ปิดเฉพาะ SMC = ปิดเฉพาะจุด SMC/Check-up · สูงสุด {OFF_HOLIDAY_ROWS} รายการ · ตั้งแต่ ม.ค. 70 วันเสาร์/อาทิตย์ที่ปิด คิวหมุนเวรเลื่อนไปวันเดียวกันถัดไป (ไม่มีใครเสียรอบ) · ตรวจวันที่ภาษาไทยใต้ช่องก่อนบันทึก</p>
         <table className="form">
           <thead><tr><th style={{ width: 170 }}>วันที่</th><th>ชื่อวันหยุด / หมายเหตุ</th><th>ประเภทการปิด</th><th>สถานะ (สูตรในชีต)</th><th></th></tr></thead>
           <tbody>
             {f.holidays.map((h, i) => (
               <tr key={i}>
-                <td><input className="y" type="date" value={h.date} onChange={(e) => setHol(i, "date", e.target.value)} /></td>
+                <td>
+                  <input className="y" type="date" value={h.date} onChange={(e) => setHol(i, "date", e.target.value)} />
+                  {h.date && <div className="small" style={{ color: "#1F4E79", fontWeight: 600, marginTop: 2 }}>{thaiDateLabel(h.date)}</div>}
+                </td>
                 <td><input className="y" value={h.name} onChange={(e) => setHol(i, "name", e.target.value)} /></td>
                 <td>
                   <select className="y" value={h.type} onChange={(e) => setHol(i, "type", e.target.value)}>
